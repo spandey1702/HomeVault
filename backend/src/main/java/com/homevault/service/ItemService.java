@@ -59,7 +59,15 @@ public class ItemService {
         Item item = new Item(dto.getName(), user);
         applyDto(dto, item);
         if (dto.getHouseholdId() != null) {
-            householdRepository.findById(dto.getHouseholdId()).ifPresent(item::setHousehold);
+            Household household = householdRepository.findById(dto.getHouseholdId())
+                    .orElseThrow(() -> new RuntimeException("Household not found"));
+            // only members can add items to a household
+            boolean isMember = household.getMembers().stream()
+                    .anyMatch(m -> m.getId().equals(userId));
+            if (!isMember) {
+                throw new RuntimeException("You are not a member of this household");
+            }
+            item.setHousehold(household);
         }
         return toDto(itemRepository.save(item));
     }
