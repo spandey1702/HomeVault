@@ -7,6 +7,7 @@ import com.homevault.entity.Household;
 import com.homevault.entity.Item;
 import com.homevault.entity.Reminder;
 import com.homevault.entity.User;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ItemRepository;
 import com.homevault.repository.ReminderRepository;
@@ -31,7 +32,7 @@ public class DashboardService {
 
     public DashboardStatsDto getStats(Long userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
         List<Household> households = householdRepository.findByMemberId(userId);
 

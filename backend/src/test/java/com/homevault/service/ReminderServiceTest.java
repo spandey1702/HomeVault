@@ -4,6 +4,7 @@ import com.homevault.dto.ReminderDto;
 import com.homevault.entity.Household;
 import com.homevault.entity.Reminder;
 import com.homevault.entity.User;
+import com.homevault.exception.ForbiddenException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ReminderRepository;
 import com.homevault.repository.UserRepository;
@@ -52,7 +53,7 @@ class ReminderServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(householdRepository.findById(5L)).thenReturn(Optional.of(household));
 
-        assertThrows(RuntimeException.class, () -> reminderService.createReminder(dto, 1L));
+        assertThrows(ForbiddenException.class, () -> reminderService.createReminder(dto, 1L));
         verify(reminderRepository, never()).save(any());
     }
 

@@ -1,6 +1,7 @@
 package com.homevault.service;
 
 import com.homevault.entity.User;
+import com.homevault.exception.BadRequestException;
 import com.homevault.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -39,7 +40,7 @@ public class UserService implements UserDetailsService {
 
     public User createUser(String name, String email, String password) {
         if (userRepository.existsByEmail(email)) {
-            throw new RuntimeException("Email already registered");
+            throw new BadRequestException("Email already registered");
         }
         User user = new User(name, email, passwordEncoder.encode(password));
         return userRepository.save(user);

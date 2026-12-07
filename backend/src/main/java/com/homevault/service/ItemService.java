@@ -4,6 +4,8 @@ import com.homevault.dto.ItemDto;
 import com.homevault.entity.Household;
 import com.homevault.entity.Item;
 import com.homevault.entity.User;
+import com.homevault.exception.ForbiddenException;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ItemRepository;
 import com.homevault.repository.UserRepository;
@@ -60,12 +62,12 @@ public class ItemService {
         applyDto(dto, item);
         if (dto.getHouseholdId() != null) {
             Household household = householdRepository.findById(dto.getHouseholdId())
-                    .orElseThrow(() -> new RuntimeException("Household not found"));
+                    .orElseThrow(() -> new NotFoundException("Household not found"));
             // only members can add items to a household
             boolean isMember = household.getMembers().stream()
                     .anyMatch(m -> m.getId().equals(userId));
             if (!isMember) {
-                throw new RuntimeException("You are not a member of this household");
+                throw new ForbiddenException("You are not a member of this household");
             }
             item.setHousehold(household);
         }
@@ -74,9 +76,9 @@ public class ItemService {
 
     public ItemDto updateItem(Long itemId, ItemDto dto, Long userId) {
         Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new RuntimeException("Item not found"));
+                .orElseThrow(() -> new NotFoundException("Item not found"));
         if (!item.getOwner().getId().equals(userId)) {
-            throw new RuntimeException("Not authorised to update this item");
+            throw new ForbiddenException("Not authorised to update this item");
         }
         applyDto(dto, item);
         return toDto(itemRepository.save(item));
@@ -84,9 +86,9 @@ public class ItemService {
 
     public void deleteItem(Long itemId, Long userId) {
         Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new RuntimeException("Item not found"));
+                .orElseThrow(() -> new NotFoundException("Item not found"));
         if (!item.getOwner().getId().equals(userId)) {
-            throw new RuntimeException("Not authorised to delete this item");
+            throw new ForbiddenException("Not authorised to delete this item");
         }
         itemRepository.delete(item);
     }
@@ -95,7 +97,7 @@ public class ItemService {
 
     private User requireUser(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     private void applyDto(ItemDto dto, Item item) {

@@ -4,6 +4,8 @@ import com.homevault.dto.ItemDto;
 import com.homevault.entity.Household;
 import com.homevault.entity.Item;
 import com.homevault.entity.User;
+import com.homevault.exception.ForbiddenException;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ItemRepository;
 import com.homevault.repository.UserRepository;
@@ -69,7 +71,7 @@ class ItemServiceTest {
         ItemDto dto = new ItemDto();
         dto.setName("Gadget");
 
-        assertThrows(RuntimeException.class, () -> itemService.createItem(dto, 99L));
+        assertThrows(NotFoundException.class, () -> itemService.createItem(dto, 99L));
         verify(itemRepository, never()).save(any());
     }
 
@@ -87,7 +89,7 @@ class ItemServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
         when(householdRepository.findById(5L)).thenReturn(Optional.of(household));
 
-        assertThrows(RuntimeException.class, () -> itemService.createItem(dto, 1L));
+        assertThrows(ForbiddenException.class, () -> itemService.createItem(dto, 1L));
         verify(itemRepository, never()).save(any());
     }
 
@@ -119,7 +121,7 @@ class ItemServiceTest {
         ItemDto dto = new ItemDto();
         dto.setName("Updated Name");
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
+        ForbiddenException ex = assertThrows(ForbiddenException.class,
                 () -> itemService.updateItem(10L, dto, 2L));
         assertTrue(ex.getMessage().contains("authorised"));
         verify(itemRepository, never()).save(any());
@@ -143,7 +145,7 @@ class ItemServiceTest {
     void deleteItem_throwsWhenCallerIsNotOwner() {
         when(itemRepository.findById(10L)).thenReturn(Optional.of(item));
 
-        assertThrows(RuntimeException.class, () -> itemService.deleteItem(10L, 2L));
+        assertThrows(ForbiddenException.class, () -> itemService.deleteItem(10L, 2L));
         verify(itemRepository, never()).delete(any());
     }
 
