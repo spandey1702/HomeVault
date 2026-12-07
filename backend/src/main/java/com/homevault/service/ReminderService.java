@@ -1,6 +1,7 @@
 package com.homevault.service;
 
 import com.homevault.dto.ReminderDto;
+import com.homevault.entity.Household;
 import com.homevault.entity.Reminder;
 import com.homevault.entity.User;
 import com.homevault.repository.HouseholdRepository;
@@ -37,8 +38,15 @@ public class ReminderService {
         r.setCreatedBy(user);
 
         if (dto.getHouseholdId() != null) {
-            householdRepository.findById(dto.getHouseholdId())
-                    .ifPresent(r::setHousehold);
+            Household household = householdRepository.findById(dto.getHouseholdId())
+                    .orElseThrow(() -> new RuntimeException("Household not found"));
+            // same rule as items: only members can post to a household
+            boolean isMember = household.getMembers().stream()
+                    .anyMatch(m -> m.getId().equals(userId));
+            if (!isMember) {
+                throw new RuntimeException("You are not a member of this household");
+            }
+            r.setHousehold(household);
         }
         return toDto(reminderRepository.save(r));
     }
