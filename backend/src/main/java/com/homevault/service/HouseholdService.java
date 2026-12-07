@@ -5,6 +5,9 @@ import com.homevault.entity.Household;
 import com.homevault.entity.Item;
 import com.homevault.entity.Reminder;
 import com.homevault.entity.User;
+import com.homevault.exception.BadRequestException;
+import com.homevault.exception.ForbiddenException;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ItemRepository;
 import com.homevault.repository.ReminderRepository;
@@ -58,12 +61,12 @@ public class HouseholdService {
         requireOwnership(h, requesterId);
 
         User invitee = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("No user found with email: " + email));
+                .orElseThrow(() -> new NotFoundException("No user found with email: " + email));
 
         boolean alreadyMember = h.getMembers().stream()
                 .anyMatch(m -> m.getId().equals(invitee.getId()));
         if (alreadyMember) {
-            throw new RuntimeException("User is already a member of this household");
+            throw new BadRequestException("User is already a member of this household");
         }
 
         h.getMembers().add(invitee);
@@ -75,7 +78,7 @@ public class HouseholdService {
         Household h = requireHousehold(householdId);
         requireOwnership(h, requesterId);
         if (h.getOwner().getId().equals(memberId)) {
-            throw new RuntimeException("Cannot remove the household owner");
+            throw new BadRequestException("Cannot remove the household owner");
         }
         h.getMembers().removeIf(m -> m.getId().equals(memberId));
         householdRepository.save(h);
@@ -85,7 +88,7 @@ public class HouseholdService {
     public void leaveHousehold(Long householdId, Long userId) {
         Household h = requireHousehold(householdId);
         if (h.getOwner().getId().equals(userId)) {
-            throw new RuntimeException("Owner cannot leave — transfer ownership or delete the household");
+            throw new BadRequestException("Owner cannot leave — transfer ownership or delete the household");
         }
         h.getMembers().removeIf(m -> m.getId().equals(userId));
         householdRepository.save(h);
@@ -102,24 +105,24 @@ public class HouseholdService {
 
     private User requireUser(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     private Household requireHousehold(Long id) {
         return householdRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Household not found"));
+                .orElseThrow(() -> new NotFoundException("Household not found"));
     }
 
     private void requireOwnership(Household h, Long userId) {
         if (!h.getOwner().getId().equals(userId)) {
-            throw new RuntimeException("Only the household owner can perform this action");
+            throw new ForbiddenException("Only the household owner can perform this action");
         }
     }
 
     private void requireMembership(Household h, Long userId) {
         boolean isMember = h.getMembers().stream().anyMatch(m -> m.getId().equals(userId));
         if (!isMember) {
-            throw new RuntimeException("You are not a member of this household");
+            throw new ForbiddenException("You are not a member of this household");
         }
     }
 

@@ -1,8 +1,11 @@
 package com.homevault.service;
 
 import com.homevault.dto.ItemDto;
+import com.homevault.entity.Household;
 import com.homevault.entity.Item;
 import com.homevault.entity.User;
+import com.homevault.exception.ForbiddenException;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ItemRepository;
 import com.homevault.repository.UserRepository;
@@ -68,8 +71,44 @@ class ItemServiceTest {
         ItemDto dto = new ItemDto();
         dto.setName("Gadget");
 
-        assertThrows(RuntimeException.class, () -> itemService.createItem(dto, 99L));
+        assertThrows(NotFoundException.class, () -> itemService.createItem(dto, 99L));
         verify(itemRepository, never()).save(any());
+    }
+
+    @Test
+    void createItem_rejectsHouseholdUserIsNotIn() {
+        User stranger = new User("Stranger", "stranger@example.com", "pass1234");
+        stranger.setId(2L);
+        Household household = new Household("Smith Family", stranger);
+        household.setId(5L);
+
+        ItemDto dto = new ItemDto();
+        dto.setName("Milk");
+        dto.setHouseholdId(5L);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(householdRepository.findById(5L)).thenReturn(Optional.of(household));
+
+        assertThrows(ForbiddenException.class, () -> itemService.createItem(dto, 1L));
+        verify(itemRepository, never()).save(any());
+    }
+
+    @Test
+    void createItem_addsToHouseholdWhenUserIsMember() {
+        Household household = new Household("Pandey Family", owner);
+        household.setId(5L);
+
+        ItemDto dto = new ItemDto();
+        dto.setName("Milk");
+        dto.setHouseholdId(5L);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(householdRepository.findById(5L)).thenReturn(Optional.of(household));
+        when(itemRepository.save(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ItemDto result = itemService.createItem(dto, 1L);
+
+        assertEquals(5L, result.getHouseholdId());
     }
 
     @Test
@@ -82,7 +121,7 @@ class ItemServiceTest {
         ItemDto dto = new ItemDto();
         dto.setName("Updated Name");
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
+        ForbiddenException ex = assertThrows(ForbiddenException.class,
                 () -> itemService.updateItem(10L, dto, 2L));
         assertTrue(ex.getMessage().contains("authorised"));
         verify(itemRepository, never()).save(any());
@@ -106,7 +145,7 @@ class ItemServiceTest {
     void deleteItem_throwsWhenCallerIsNotOwner() {
         when(itemRepository.findById(10L)).thenReturn(Optional.of(item));
 
-        assertThrows(RuntimeException.class, () -> itemService.deleteItem(10L, 2L));
+        assertThrows(ForbiddenException.class, () -> itemService.deleteItem(10L, 2L));
         verify(itemRepository, never()).delete(any());
     }
 

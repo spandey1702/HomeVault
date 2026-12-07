@@ -1,8 +1,11 @@
 package com.homevault.service;
 
 import com.homevault.dto.ReminderDto;
+import com.homevault.entity.Household;
 import com.homevault.entity.Reminder;
 import com.homevault.entity.User;
+import com.homevault.exception.ForbiddenException;
+import com.homevault.exception.NotFoundException;
 import com.homevault.repository.HouseholdRepository;
 import com.homevault.repository.ReminderRepository;
 import com.homevault.repository.UserRepository;
@@ -37,8 +40,15 @@ public class ReminderService {
         r.setCreatedBy(user);
 
         if (dto.getHouseholdId() != null) {
-            householdRepository.findById(dto.getHouseholdId())
-                    .ifPresent(r::setHousehold);
+            Household household = householdRepository.findById(dto.getHouseholdId())
+                    .orElseThrow(() -> new NotFoundException("Household not found"));
+            // same rule as items: only members can post to a household
+            boolean isMember = household.getMembers().stream()
+                    .anyMatch(m -> m.getId().equals(userId));
+            if (!isMember) {
+                throw new ForbiddenException("You are not a member of this household");
+            }
+            r.setHousehold(household);
         }
         return toDto(reminderRepository.save(r));
     }
@@ -74,17 +84,17 @@ public class ReminderService {
 
     private User requireUser(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     private Reminder requireReminder(Long id) {
         return reminderRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reminder not found"));
+                .orElseThrow(() -> new NotFoundException("Reminder not found"));
     }
 
     private void requireOwnership(Reminder r, Long userId) {
         if (!r.getCreatedBy().getId().equals(userId)) {
-            throw new RuntimeException("Not authorised to modify this reminder");
+            throw new ForbiddenException("Not authorised to modify this reminder");
         }
     }
 
