@@ -24,32 +24,24 @@ public class AuthController {
 
     /** Register a new user and return a signed JWT immediately. */
     @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req) {
-        try {
-            User user = userService.createUser(req.getName(), req.getEmail(), req.getPassword());
-            String token = jwtUtil.generateToken(user.getEmail());
-            return ResponseEntity.ok(new AuthResponse(token, user.getId(), user.getName(), user.getEmail()));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
+        User user = userService.createUser(req.getName(), req.getEmail(), req.getPassword());
+        String token = jwtUtil.generateToken(user.getEmail());
+        return ResponseEntity.ok(new AuthResponse(token, user.getId(), user.getName(), user.getEmail()));
     }
 
     /** Authenticate with email + password and return a signed JWT. */
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req) {
-        try {
-            User user = userService.findByEmail(req.getEmail())
-                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        User user = userService.findByEmail(req.getEmail()).orElse(null);
 
-            if (!userService.validatePassword(req.getPassword(), user.getPassword())) {
-                throw new RuntimeException("Invalid email or password");
-            }
-
-            String token = jwtUtil.generateToken(user.getEmail());
-            return ResponseEntity.ok(new AuthResponse(token, user.getId(), user.getName(), user.getEmail()));
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(401).body(Map.of("error", e.getMessage()));
+        // same message either way so the response doesn't reveal which emails exist
+        if (user == null || !userService.validatePassword(req.getPassword(), user.getPassword())) {
+            return ResponseEntity.status(401).body(Map.of("error", "Invalid email or password"));
         }
+
+        String token = jwtUtil.generateToken(user.getEmail());
+        return ResponseEntity.ok(new AuthResponse(token, user.getId(), user.getName(), user.getEmail()));
     }
 
     /** Return the currently authenticated user's profile (token already validated by filter). */
