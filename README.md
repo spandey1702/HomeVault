@@ -4,7 +4,7 @@
 
 > **Cloud-native family inventory manager** — track items, share with your household, and get notified before things expire.
 
-Spring Boot · React · PostgreSQL · AWS ECS Fargate · Terraform · Packer · JWT · AWS SES
+Spring Boot · React · PostgreSQL · AWS ECS Fargate · Terraform · JWT · AWS SES
 
 ---
 
@@ -49,7 +49,7 @@ VPC 10.0.0.0/16
 └── DB      10.0.20/21.0/24 → RDS (single-AZ)
 ```
 
-Infrastructure: **44 Terraform resources** across 2 availability zones. `terraform apply` provisions everything — zero manual console steps.
+All infrastructure is defined in Terraform. The network spans 2 availability zones, but to stay in the free tier the app runs as a single Fargate task with a single-AZ database and automated backups turned off.
 
 ---
 
@@ -62,10 +62,10 @@ Infrastructure: **44 Terraform resources** across 2 availability zones. `terrafo
 | Database | PostgreSQL 15 (AWS RDS, single-AZ) |
 | Auth | JWT (jjwt 0.12.3), BCrypt |
 | Email | Spring Mail → AWS SES SMTP |
-| Infrastructure | Terraform 1.0+, Packer (Ubuntu 22.04 AMIs) |
+| Infrastructure | Terraform 1.0+ (the Packer templates in `infrastructure/packer` are from the earlier EC2 setup and aren't used by the Fargate deploy) |
 | Container | Docker, AWS ECS Fargate, ECR |
-| Observability | CloudWatch Logs, Dashboards, 8 Alarms, SNS ops topic |
-| Secrets | AWS Secrets Manager (KMS-encrypted, auto-rotation) |
+| Observability | CloudWatch Logs, Dashboards, alarms, SNS ops topic |
+| Secrets | AWS Secrets Manager (KMS-encrypted) |
 
 ---
 
@@ -127,7 +127,7 @@ cd infrastructure/terraform
 cp terraform.tfvars.example terraform.tfvars
 # Fill in: aws_region, db_password, session_secret, ops_email
 
-# 2. Deploy all 44 resources
+# 2. Create the infrastructure
 terraform init && terraform apply
 
 # 3. Build & push Docker image
@@ -179,6 +179,7 @@ curl $(terraform output -raw application_url)/api/health
 | `SESSION_SECRET` | ✅ | Base64-encoded JWT signing key (≥ 32 bytes) |
 | `NOTIFICATIONS_ENABLED` | — | `true` to enable SES daily emails (default: `false`) |
 | `SMTP_HOST / SMTP_USERNAME / SMTP_PASSWORD` | — | AWS SES SMTP credentials |
+| `CORS_ALLOWED_ORIGINS` | — | Comma-separated frontend origins allowed to call the API (default: `http://localhost:3000`) |
 
 ---
 
